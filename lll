@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>有机化学互动 · 3D操控 + 拖拽搭建</title>
+    <style>
+        /* 全局重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', Roboto, sans-serif;
+            background: #0b0e1a;
+            color: #e8edf5;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .app {
+            width: 1400px;
+            max-width: 100%;
+            height: 780px;
+            max-height: 98vh;
+            background: rgba(18, 26, 45, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 40px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.8);
+            padding: 24px 28px 20px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(100,180,255,0.12);
+            overflow: hidden;
+        }
+        /* 标题栏 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(100,180,255,0.10);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #4facfe, #00f2fe);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: 700;
+            color: #0b0e1a;
+        }
+        .logo-text {
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(to right, #e8edf5, #a0c8ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .logo-text span {
+            font-weight: 300;
+            -webkit-text-fill-color: rgba(255,255,255,0.4);
+        }
+        .dimension-badge {
+            background: rgba(79,172,254,0.15);
+            padding: 6px 18px;
+            border-radius: 40px;
+            font-size: 13px;
+            border: 1px solid rgba(79,172,254,0.20);
+            color: #7bb8ff;
+            display: flex;
+            gap: 12px;
+        }
+        .dimension-badge span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        /* 主体：两栏布局 */
+        .main {
+            flex: 1;
+            display: flex;
+            gap: 24px;
+            padding-top: 18px;
+            min-height: 0;
+            flex-wrap: wrap;
+        }
+        .col {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            border-radius: 24px;
+            background: rgba(0,0,0,0.20);
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 16px;
+            overflow: hidden;
+        }
+        .col-title {
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .col-title .badge {
+            background: rgba(79,172,254,0.15);
+            padding: 0 12px;
+            border-radius: 30px;
+            font-size: 12px;
+            color: #7bb8ff;
+        }
+        /* ===== 左栏：3D 视图 ===== */
+        #three-container {
+            flex: 1;
+            border-radius: 16px;
+            background: #0a0e1a;
+            position: relative;
+            overflow: hidden;
+            min-height: 250px;
+            cursor: grab;
+        }
+        #three-container:active {
+            cursor: grabbing;
+        }
+        .controls-3d {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            flex-shrink: 0;
+        }
+        .ctrl-btn {
+            padding: 6px 18px;
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.10);
+            background: rgba(255,255,255,0.04);
+            color: #b0c8e8;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: inherit;
+        }
+        .ctrl-btn:hover {
+            background: rgba(79,172,254,0.12);
+            border-color: rgba(79,172,254,0.30);
+            color: #fff;
+        }
+        .ctrl-btn.active {
+            background: linear-gradient(135deg, #4facfe, #3b8cff);
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 4px 20px rgba(79,172,254,0.30);
+        }
+        /* ===== 右栏：拖拽搭建 ===== */
+        .drag-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .drag-area::-webkit-scrollbar {
+            width: 3px;
+        }
+        .drag-area::-webkit-scrollbar-thumb {
+            background: rgba(79,172,254,0.3);
+            border-radius: 10px;
+        }
+
+        /* 三个放置目标 */
+        .drop-zone-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .drop-item {
+            background: rgba(255,255,255,0.04);
+            border: 2px dashed rgba(255,255,255,0.12);
+            border-radius: 16px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.3s;
+            min-height: 60px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .drop-item.dragover {
+            border-color: #4facfe;
+            background: rgba(79,172,254,0.08);
+        }
+        .drop-item.correct {
+            border-color: #66d9a0;
+            background: rgba(0,230,118,0.06);
+        }
+        .drop-item .label {
+            font-weight: 500;
+            color: #b0c8e8;
+            font-size: 15px;
+            min-width: 80px;
+        }
+        .drop-item .placeholder {
+            color: rgba(255,255,255,0.2);
+            font-size: 14px;
+            font-style: italic;
+        }
+        .drop-item .dropped-card {
+            background: rgba(79,172,254,0.15);
+            padding: 6px 16px;
+            border-radius: 30px;
+            border: 1px solid rgba(79,172,254,0.20);
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            font-size: 15px;
+            letter-spacing: 0.5px;
+        }
+
+        /* 可拖拽卡片池 */
+        .card-pool {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 12px;
+            background: rgba(0,0,0,0.20);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.04);
+            margin-top: 4px;
+        }
+        .drag-card {
+            background: rgba(79,172,254,0.10);
+            padding: 10px 20px;
+            border-radius: 30px;
+            border: 2px solid rgba(79,172,254,0.20);
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            cursor: grab;
+            transition: all 0.3s;
+            color: #e8edf5;
+            user-select: none;
+        }
+        .drag-card:hover {
+            transform: scale(1.03);
+            background: rgba(79,172,254,0.20);
+            border-color: #4facfe;
+        }
+        .drag-card:active {
+            cursor: grabbing;
+        }
+        .drag-card.dragging {
+            opacity: 0.3;
+        }
+        .drag-card.placed {
+            display: none;
+        }
+
+        /* 反馈提示 */
+        .feedback-msg {
+            text-align: center;
+            font-size: 14px;
+            padding: 8px;
+            border-radius: 12px;
+            background: rgba(0,0,0,0.20);
+            margin-top: 4px;
+            color: #8aa0c0;
+            flex-shrink: 0;
+        }
+        .feedback-msg.success {
+            color: #66d9a0;
+            background: rgba(0,230,118,0.08);
+        }
+
+        /* 响应式 */
+        @media (max-width: 820px) {
+            .app {
+                height: auto;
+                max-height: 98vh;
+                padding: 16px;
+            }
+            .main {
+                flex-direction: column;
+            }
+            .col {
+                min-width: unset;
+                flex: none;
+                height: 400px;
+            }
+            #three-container {
+                min-height: 200px;
+            }
+        }
+        @media (max-width: 480px) {
+            .logo-text {
+                font-size: 17px;
+            }
+            .dimension-badge {
+                font-size: 11px;
+                padding: 4px 12px;
+            }
+            .drop-item {
+                flex-direction: column;
+                align-items: stretch;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <!-- 顶栏 -->
+    <div class="header">
+        <div class="logo">
+            <div class="logo-icon">⚛</div>
+            <div class="logo-text">有机互动 <span>· 3D + 搭建</span></div>
+        </div>
+        <div class="dimension-badge">
+            <span>🖱️ 维度一 · 3D操控</span>
+            <span>🧩 维度二 · 拖拽匹配</span>
+        </div>
+    </div>
+
+    <!-- 主体 -->
+    <div class="main">
+        <!-- 左栏：3D 分子 -->
+        <div class="col">
+            <div class="col-title">
+                🔬 分子空间构型
+                <span class="badge">拖拽旋转 · 滚轮缩放</span>
+            </div>
+            <div id="three-container"></div>
+            <div class="controls-3d">
+                <button class="ctrl-btn active" data-mol="sp3">sp³ 甲烷</button>
+                <button class="ctrl-btn" data-mol="sp2">sp² 乙烯</button>
+                <button class="ctrl-btn" data-mol="sp">sp 乙炔</button>
+            </div>
+        </div>
+
+        <!-- 右栏：拖拽搭建 -->
+        <div class="col">
+            <div class="col-title">
+                🧩 同分异构体匹配
+                <span class="badge">拖拽卡片到对应框</span>
+            </div>
+            <div class="drag-area">
+                <div class="drop-zone-group" id="dropZones">
+                    <!-- 三个放置区 -->
+                    <div class="drop-item" data-target="n-pentane">
+                        <span class="label">正戊烷</span>
+                        <span class="placeholder">⬇ 拖放结构简式</span>
+                    </div>
+                    <div class="drop-item" data-target="iso-pentane">
+                        <span class="label">异戊烷</span>
+                        <span class="placeholder">⬇ 拖放结构简式</span>
+                    </div>
+                    <div class="drop-item" data-target="neo-pentane">
+                        <span class="label">新戊烷</span>
+                        <span class="placeholder">⬇ 拖放结构简式</span>
+                    </div>
+                </div>
+
+                <!-- 卡片池 -->
+                <div class="card-pool" id="cardPool">
+                    <div class="drag-card" draggable="true" data-formula="CH₃CH₂CH₂CH₂CH₃" data-target="n-pentane">CH₃CH₂CH₂CH₂CH₃</div>
+                    <div class="drag-card" draggable="true" data-formula="CH₃CH(CH₃)CH₂CH₃" data-target="iso-pentane">CH₃CH(CH₃)CH₂CH₃</div>
+                    <div class="drag-card" draggable="true" data-formula="C(CH₃)₄" data-target="neo-pentane">C(CH₃)₄</div>
+                </div>
+
+                <div class="feedback-msg" id="feedbackMsg">💡 将卡片拖到对应的名称框中</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 引入 Three.js 和 OrbitControls ===== -->
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+        }
+    }
+</script>
+
+<script type="module">
+    // ============================================================
+    //  1. Three.js 3D 分子场景 (维度一)
+    // ============================================================
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const container = document.getElementById('three-container');
+    const width = container.clientWidth || 400;
+    const height = container.clientHeight || 300;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0e1a);
+
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+    camera.position.set(3, 2, 5);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = false;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.autoRotate = false;
+    controls.enableZoom = true;
+    controls.target.set(0, 0, 0);
+    controls.update();
+
+    // 光照
+    const ambientLight = new THREE.AmbientLight(0x404060);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+    dirLight.position.set(2, 5, 3);
+    scene.add(dirLight);
+    const backLight = new THREE.DirectionalLight(0x4488ff, 0.4);
+    backLight.position.set(-2, -1, -4);
+    scene.add(backLight);
+
+    // 辅助网格 (微弱)
+    const gridHelper = new THREE.GridHelper(6, 12, 0x3366aa, 0x224477);
+    gridHelper.position.y = -0.8;
+    scene.add(gridHelper);
+
+    let moleculeGroup = new THREE.Group();
+    scene.add(moleculeGroup);
+
+    // ---- 工具函数：创建分子 ----
+    function createMolecule(type) {
+        // 清除旧分子
+        while(moleculeGroup.children.length > 0) {
+            moleculeGroup.remove(moleculeGroup.children[0]);
+        }
+
+        const matC = new THREE.MeshPhongMaterial({ color: 0x4facfe, emissive: 0x1a3a6a, shininess: 30 });
+        const matH = new THREE.MeshPhongMaterial({ color: 0xe0e8ff, emissive: 0x2a3a5a, shininess: 20 });
+        const matBond = new THREE.MeshPhongMaterial({ color: 0x8899aa, emissive: 0x223344 });
+
+        function addBond(posFrom, posTo, color=0x8899aa) {
+            const from = new THREE.Vector3(posFrom[0], posFrom[1], posFrom[2]);
+            const to = new THREE.Vector3(posTo[0], posTo[1], posTo[2]);
+            const mid = new THREE.Vector3().addVectors(from, to).multiplyScalar(0.5);
+            const direction = new THREE.Vector3().subVectors(to, from);
+            const length = direction.length();
+            direction.normalize();
+            const cylinder = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.06, 0.06, length, 6),
+                new THREE.MeshPhongMaterial({ color: color, emissive: 0x223344 })
+            );
+            cylinder.position.copy(mid);
+            cylinder.quaternion.setFromUnitVectors(
+                new THREE.Vector3(0, 1, 0),
+                direction
+            );
+            moleculeGroup.add(cylinder);
+        }
+
+        function addAtom(pos, radius, material) {
+            const sphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 24), material);
+            sphere.position.set(pos[0], pos[1], pos[2]);
+            moleculeGroup.add(sphere);
+        }
+
+        const scale = 0.9;
+
+        if (type === 'sp3') {
+            // 甲烷 正四面体
+            const c = [0,0,0];
+            const hPos = [
+                [1,1,1], [1,-1,-1], [-1,1,-1], [-1,-1,1]
+            ].map(v => v.map(x => x * 0.8 * scale));
+            addAtom(c, 0.35 * scale, matC);
+            hPos.forEach(p => {
+                addAtom(p, 0.2 * scale, matH);
+                addBond(c, p);
+            });
+        } else if (type === 'sp2') {
+            // 乙烯 平面
+            const c1 = [-0.7 * scale, 0, 0];
+            const c2 = [0.7 * scale, 0, 0];
+            addAtom(c1, 0.35 * scale, matC);
+            addAtom(c2, 0.35 * scale, matC);
+            // 双键 (画两根)
+            addBond(c1, c2, 0x66bbff);
+            addBond([c1[0], c1[1]+0.08, c1[2]], [c2[0], c2[1]+0.08, c2[2]], 0x66bbff);
+            // 四个氢
+            const h1 = [-1.4 * scale, 0.8 * scale, 0];
+            const h2 = [-1.4 * scale, -0.8 * scale, 0];
+            const h3 = [1.4 * scale, 0.8 * scale, 0];
+            const h4 = [1.4 * scale, -0.8 * scale, 0];
+            [h1,h2,h3,h4].forEach(p => {
+                addAtom(p, 0.2 * scale, matH);
+            });
+            addBond(c1, h1);
+            addBond(c1, h2);
+            addBond(c2, h3);
+            addBond(c2, h4);
+        } else if (type === 'sp') {
+            // 乙炔 直线
+            const c1 = [-0.9 * scale, 0, 0];
+            const c2 = [0.9 * scale, 0, 0];
+            addAtom(c1, 0.35 * scale, matC);
+            addAtom(c2, 0.35 * scale, matC);
+            // 三键 (画三根)
+            addBond(c1, c2, 0x66bbff);
+            addBond([c1[0], c1[1]+0.08, c1[2]], [c2[0], c2[1]+0.08, c2[2]], 0x66bbff);
+            addBond([c1[0], c1[1]-0.08, c1[2]], [c2[0], c2[1]-0.08, c2[2]], 0x66bbff);
+            // 两个氢
+            const h1 = [-1.8 * scale, 0, 0];
+            const h2 = [1.8 * scale, 0, 0];
+            addAtom(h1, 0.2 * scale, matH);
+            addAtom(h2, 0.2 * scale, matH);
+            addBond(c1, h1);
+            addBond(c2, h2);
+        }
+    }
+
+    // 默认 sp3
+    let currentMol = 'sp3';
+    createMolecule(currentMol);
+
+    // ---- 切换分子 ----
+    document.querySelectorAll('.ctrl-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            currentMol = this.dataset.mol;
+            createMolecule(currentMol);
+        });
+    });
+
+    // ---- 动画循环 ----
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    // ---- 窗口尺寸自适应 ----
+    function resizeRenderer() {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+            renderer.setSize(w, h);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+        }
+    }
+    window.addEventListener('resize', resizeRenderer);
+    // 初始适应
+    setTimeout(resizeRenderer, 100);
+
+    // ============================================================
+    //  2. 拖拽匹配 (维度二)
+    // ============================================================
+    const dropItems = document.querySelectorAll('.drop-item');
+    const dragCards = document.querySelectorAll('.drag-card');
+    const feedback = document.getElementById('feedbackMsg');
+
+    // 存储匹配状态
+    const matchState = {
+        'n-pentane': false,
+        'iso-pentane': false,
+        'neo-pentane': false
+    };
+
+    // 拖拽事件
+    dragCards.forEach(card => {
+        card.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('text/plain', card.dataset.target);
+            e.dataTransfer.setData('formula', card.dataset.formula);
+            card.classList.add('dragging');
+        });
+        card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+        });
+    });
+
+    dropItems.forEach(zone => {
+        zone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (!zone.classList.contains('correct')) {
+                zone.classList.add('dragover');
+            }
+        });
+        zone.addEventListener('dragleave', () => {
+            zone.classList.remove('dragover');
+        });
+        zone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zone.classList.remove('dragover');
+            // 如果已经正确，忽略
+            if (zone.classList.contains('correct')) return;
+
+            const targetId = zone.dataset.target;
+            const draggedTarget = e.dataTransfer.getData('text/plain');
+            const formula = e.dataTransfer.getData('formula');
+
+            // 检查是否匹配
+            if (draggedTarget === targetId) {
+                // 正确！
+                zone.classList.add('correct');
+                // 移除占位符
+                const placeholder = zone.querySelector('.placeholder');
+                if (placeholder) placeholder.remove();
+                // 显示放置的卡片内容
+                const span = document.createElement('span');
+                span.className = 'dropped-card';
+                span.textContent = formula;
+                zone.appendChild(span);
+                // 隐藏对应的卡片
+                dragCards.forEach(c => {
+                    if (c.dataset.target === targetId) {
+                        c.classList.add('placed');
+                    }
+                });
+                matchState[targetId] = true;
+                feedback.textContent = '✅ 匹配正确！继续完成全部三种异构体。';
+                feedback.className = 'feedback-msg success';
+
+                // 检查是否全部完成
+                if (Object.values(matchState).every(v => v === true)) {
+                    feedback.textContent = '🎉 恭喜！你已成功匹配所有戊烷异构体！结构决定性质，牢记于心！';
+                    feedback.className = 'feedback-msg success';
+                }
+            } else {
+                // 错误
+                feedback.textContent = '❌ 匹配错误，再试试看！注意碳链结构差异。';
+                feedback.className = 'feedback-msg';
+                // 闪一下红色
+                zone.style.borderColor = '#ff6b6b';
+                setTimeout(() => {
+                    zone.style.borderColor = '';
+                }, 600);
+            }
+        });
+    });
+
+    // 防止浏览器默认行为
+    document.addEventListener('dragover', (e) => e.preventDefault());
+    document.addEventListener('drop', (e) => e.preventDefault());
+
+    console.log('✅ 互动已启动！ 左侧3D分子可拖拽旋转，右侧拖拽卡片匹配异构体。');
+</script>
+</body>
+</html>
